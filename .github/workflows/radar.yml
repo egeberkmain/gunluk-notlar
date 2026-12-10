@@ -21,9 +21,12 @@ concurrency:
 jobs:
   tara:
     runs-on: ubuntu-latest
-    # Gizli depoda ücretsiz sınır ayda 2000 dakika. Program kendi süre frenine sahip
-    # (takip_listesi.json > ayarlar > en_fazla_dakika); bu sınır son güvenlik ağı.
-    timeout-minutes: 130
+    # Gizli depoda ücretsiz sınır ayda 2000 dakika. Katmanlar:
+    #  1) Program 28 dk'da yeni istekleri keser, kaydeder, çıkar (takip_listesi.json > ayarlar > en_fazla_dakika)
+    #  2) Programın bekçisi sınırdan 3 dk sonra zorla kaydeder ve çıkar
+    #  3) Tarama adımı 34 dk'da, iş tamamı 40 dk'da GitHub tarafından durdurulur
+    #  4) Son 30 günün toplamı 1500 dk'yı aşacaksa tarama o gün hiç başlamaz
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -36,6 +39,8 @@ jobs:
 
       - name: Mağazaları tara
         if: github.event_name != 'push'
+        timeout-minutes: 34
+        continue-on-error: true
         run: node src/topla.mjs
 
       - name: Sadece galeri verisini yenile
@@ -44,6 +49,8 @@ jobs:
 
       # Cloudflare Pages bu commit'i görünce siteyi kendisi yeniden yayınlar.
       - name: Hafızayı depoya kaydet
+        if: always()
+        timeout-minutes: 3
         run: |
           git config user.name "notlar-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

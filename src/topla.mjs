@@ -63,8 +63,12 @@ let db = fs.existsSync(DB_YOLU)
 const HAFIZA_BOS = Object.keys(db.oyunlar).length === 0;
 // İlk çalışma (başlangıç kaydı). Önceki başlangıç taraması yarım kaldıysa bu çalışma da başlangıç sayılır.
 const ILK_CALISMA = HAFIZA_BOS || !!db.baslangic_suruyor;
-// Süre freni: GitHub Actions dakikalarını korumak için. Süre dolunca Google Play'deki kalan işler ertesi güne kalır.
-const SURE_SINIRI_DK = ILK_CALISMA ? (A.ilk_calisma_en_fazla_dakika || 110) : (A.en_fazla_dakika || 40);
+// Süre sınırı: GitHub Actions dakikalarını korumak için. Süre dolunca hiçbir mağazaya yeni istek gitmez;
+// eldeki sonuçlar kaydedilir, yarım kalan işler ertesi gün kaldığı yerden devam eder (db.imlec, db.bekleyen_android).
+const SURE_SINIRI_DK = Number(process.env.RADAR_SINIR_DK) || A.en_fazla_dakika || 28;
+const BEKCI_SN = Number(process.env.RADAR_BEKCI_SN) || 180; // sınırdan sonra takılan bir istek olursa zorla kaydet ve çık
+db.imlec ||= {};
+db.bekleyen_android ||= {};
 let sureDolduMu = false;
 const sureDoldu = () => {
   if (!sureDolduMu && (Date.now() - BASLANGIC) / 60000 > SURE_SINIRI_DK) { sureDolduMu = true; log(`!! Süre sınırı (${SURE_SINIRI_DK} dk) doldu, kalan işler yarına bırakılıyor.`); }
@@ -117,13 +121,15 @@ const atlandi = { apple: false, google: false };
 const istatistik = { apple_istek: 0, google_istek: 0, apple_hata: 0, google_hata: 0 };
 
 async function apple(url) {
-  if (atlandi.apple) return null;
+  if (atlandi.apple || sureDoldu()) return null;
   for (let deneme = 0; deneme < 3; deneme++) {
+    if (sureDoldu()) return null;
     await bekle(A.apple_bekleme_ms);
     istatistik.apple_istek++;
     try {
       const r = await fetch(url, { headers: { 'User-Agent': 'puzzle-radar/1.0' }, signal: AbortSignal.timeout(30000) });
       if (r.status === 403 || r.status === 429 || r.status >= 500) {
+        if (sureDoldu()) return null;
         log(`Apple ${r.status}, ${deneme === 0 ? 60 : 120} sn bekleniyor`);
         await bekle(deneme === 0 ? 60000 : 120000);
         continue;
@@ -143,8 +149,9 @@ async function apple(url) {
 }
 
 async function google(fn, args) {
-  if (atlandi.google) return null;
+  if (atlandi.google || sureDoldu()) return null;
   for (let deneme = 0; deneme < 2; deneme++) {
+    if (sureDoldu()) return null;
     await bekle(A.google_bekleme_ms + Math.random() * 400);
     istatistik.google_istek++;
     try {
@@ -163,6 +170,21 @@ async function google(fn, args) {
   istatistik.google_hata++;
   if (++hata.google >= 8) { atlandi.google = true; log('!! Google Play üst üste hata verdi, bu çalışmada Google atlanıyor.'); }
   return null;
+}
+
+// Bir iş listesini dünkü kaldığı yerden başlayarak işler; süre dolarsa yarım kalan öğeyi hatırlar.
+async function sirayla(ad, liste, fn) {
+  const n = liste.length;
+  if (!n) return;
+  const bas = (db.imlec[ad] || 0) % n;
+  if (bas) log(`  (${ad}: dün kalınan yerden, ${bas + 1}. öğeden devam)`);
+  // Dün yarım kaldıysa sadece kalan öğeler işlenir (dün bitenler tekrarlanmaz); adım bitince imleç sıfırlanır.
+  for (let j = bas; j < n; j++) {
+    if (sureDoldu()) { db.imlec[ad] = j; log(`  ${ad}: ${j}/${n} tamam, kalan yarın`); return; }
+    await fn(liste[j]);
+    if (sureDolduMu) { db.imlec[ad] = j; log(`  ${ad}: ${j}/${n} tamam, kalan yarın`); return; }
+  }
+  db.imlec[ad] = 0;
 }
 
 // ---------------------------------------------------------------- sürüm / güncelleme
@@ -252,8 +274,9 @@ async function appleYayincilar() {
     for (const id of idler) takipApple.set(id, y.ad);
   }
   const ulkeler = HIZLI ? ['us', 'ph', 'tr'] : cfg.ulkeler;
-  for (const y of yayincilar) {
-    for (const id of y._appleIdler) {
+  const isler = yayincilar.flatMap((y) => y._appleIdler.map((id) => ({ y, id })));
+  await sirayla('apple_katalog', isler, async ({ y, id }) => {
+    {
       let basarili = 0;
       for (const ulke of ulkeler) {
         const r = await apple(`https://itunes.apple.com/lookup?id=${id}&entity=software&limit=200&sort=recent&country=${ulke}`);
@@ -278,16 +301,17 @@ async function appleYayincilar() {
       }
       log(`  ${y.ad} (${id}) tamam (${basarili}/${ulkeler.length} ülke)`);
     }
-  }
+  });
 }
 
 async function appleKelimeler() {
   log('== Apple: anahtar kelime aramaları');
   const kelimeler = HIZLI ? cfg.anahtar_kelimeler.slice(0, 2) : cfg.anahtar_kelimeler;
-  for (const k of kelimeler) {
-    for (const ulke of cfg.arama_ulkeleri) {
+  const isler = kelimeler.flatMap((k) => cfg.arama_ulkeleri.map((ulke) => ({ k, ulke })));
+  await sirayla('apple_kelime', isler, async ({ k, ulke }) => {
+    {
       const r = await apple(`https://itunes.apple.com/search?term=${encodeURIComponent(k)}&entity=software&limit=200&country=${ulke}`);
-      if (!r) continue;
+      if (!r) return;
       let n = 0;
       for (const a of r) {
         if (!oyunMu(a) || !puzzleCasualMi(a)) continue;
@@ -299,7 +323,7 @@ async function appleKelimeler() {
       }
       log(`  "${k}" (${ulke}): ${n} yeni aday`);
     }
-  }
+  });
 }
 
 // Yayıncı kataloğundan gelmeyen (anahtar kelimeyle bulunan) iOS oyunları için ülke kontrolü — toplu sorgu.
@@ -367,8 +391,9 @@ async function googleListeler() {
   log('== Google Play: yayıncı listeleri');
   let yayincilar = cfg.yayincilar;
   if (HIZLI) yayincilar = yayincilar.filter((y) => ['Grand Games', 'Fomo Games', 'Loom Games'].includes(y.ad));
-  for (const y of yayincilar) {
-    for (const g of y.google || []) {
+  const isler = yayincilar.flatMap((y) => (y.google || []).map((g) => ({ y, g })));
+  await sirayla('google_liste', isler, async ({ y, g }) => {
+    {
       const bulunan = new Map();
       const s = await google('search', { term: `pub:"${g}"`, num: 250, country: 'us' });
       for (const a of Array.isArray(s) ? s : []) if (normYayinci(a.developer) === normYayinci(g)) bulunan.set(a.appId, a);
@@ -376,10 +401,10 @@ async function googleListeler() {
         const d = await google('developer', { devId: g, num: 200, country: 'us' });
         for (const a of Array.isArray(d) ? d : []) bulunan.set(a.appId, a);
       }
-      for (const [id, a] of bulunan) googleAdaylar.set(id, { takip: y.ad, kaynak: 'yayinci', ozet: a });
+      for (const [id] of bulunan) googleAdaylar.set(id, { takip: y.ad, kaynak: 'yayinci' });
       log(`  ${y.ad} / "${g}": ${bulunan.size} oyun`);
     }
-  }
+  });
   // Takipteki yayıncıların son 1 yıldaki iOS oyunlarının Android karşılığı (çoğunlukla aynı paket adı)
   for (const o of Object.values(db.oyunlar)) {
     if (!o.takip || !o.ios?.paket || o.android || googleAdaylar.has(o.ios.paket)) continue;
@@ -389,19 +414,20 @@ async function googleListeler() {
 
   log('== Google Play: anahtar kelime aramaları');
   const kelimeler = HIZLI ? cfg.anahtar_kelimeler.slice(0, 2) : cfg.anahtar_kelimeler;
-  for (const k of kelimeler) {
-    for (const ulke of cfg.arama_ulkeleri) {
+  const kIsler = kelimeler.flatMap((k) => cfg.arama_ulkeleri.map((ulke) => ({ k, ulke })));
+  await sirayla('google_kelime', kIsler, async ({ k, ulke }) => {
+    {
       const s = await google('search', { term: k, num: 100, country: ulke });
       let n = 0;
       for (const a of Array.isArray(s) ? s : []) {
         if (idx.and.has(a.appId) || db.reddedilen[a.appId] || googleAdaylar.has(a.appId)) continue;
         const takip = takipGoogle.get(normYayinci(a.developer)) || null;
-        googleAdaylar.set(a.appId, { takip, kaynak: takip ? 'yayinci' : 'kelime', ozet: a, kelime: true });
+        googleAdaylar.set(a.appId, { takip, kaynak: takip ? 'yayinci' : 'kelime', kelime: true });
         n++;
       }
       log(`  "${k}" (${ulke}): ${n} yeni aday`);
     }
-  }
+  });
 }
 
 async function googleDetaylar() {
@@ -414,10 +440,10 @@ async function googleDetaylar() {
     const aktif = gunFarki(o.android.cikis || '2000-01-01') <= A.radarda_kalma_gunu || gunFarki(o.android.surum_tarihi || '2000-01-01') <= 120;
     if ((o.takip && aktif && yas >= 1) || yas >= 7) is.push({ id: o.android.id, o, yeni: false, oncelik: aktif ? 1 : 2 });
   }
-  is.sort((a, b) => (b.yeni - a.yeni) || ((a.oncelik || 0) - (b.oncelik || 0)));
-  // Başlangıç taramasında sınır yok: bütün mevcut oyunlar ilk gün hafızaya alınsın ki ertesi gün "yeni" sanılmasın.
-  const sinir = HIZLI ? 40 : ILK_CALISMA ? Infinity : A.google_en_fazla_detay;
-  if (ILK_CALISMA) db.baslangic_suruyor = is.filter((x) => x.yeni).length > sinir;
+  // Önce yeni adaylar, sonra en uzun süredir bakılmayanlar — böylece yarım kalan iş ertesi gün kaldığı yerden sürer.
+  is.sort((a, b) => (b.yeni - a.yeni) || ((a.oncelik || 0) - (b.oncelik || 0)) ||
+    (a.o?.android.son_detay || '').localeCompare(b.o?.android.son_detay || ''));
+  const sinir = HIZLI ? 40 : A.google_en_fazla_detay;
   log(`== Google Play: ${is.length} uygulama detayı (en fazla ${sinir})`);
   let i = 0;
   for (const it of is.slice(0, sinir)) {
@@ -466,23 +492,23 @@ async function googleUlkeler() {
   let butce = HIZLI ? 30 : A.google_en_fazla_ulke_kontrolu;
   log(`== Google Play: ${hedef.length} oyun için ülke kontrolü (en fazla ${butce} istek)`);
   for (const o of hedef) {
+    // yok_tarih: o ülkede en son ne zaman "yok" görüldü — kalıcı, böylece yarım kalan kontrol ertesi gün sürer.
+    const yokT = (o.android.yok_tarih ||= {});
     const bilinen = new Set(o.android.ulkeler || []);
-    for (const u of o._andUlke || []) bilinen.add(u);
-    // Daha önce var olduğu bilinen ülkeleri tekrar sormuyoruz (sadece eksikleri).
-    const sor = cfg.ulkeler.filter((u) => !bilinen.has(u) && !(o._andYok?.has(u)));
-    let cevap = 0;
+    for (const u of o._andUlke || []) { bilinen.add(u); delete yokT[u]; }
+    for (const u of o._andYok || []) if (!bilinen.has(u)) yokT[u] = BUGUN;
+    // Var olduğu bilinen ülkeler tekrar sorulmaz. Önce hiç sorulmamışlar, sonra en eski sorulanlar.
+    const sor = cfg.ulkeler.filter((u) => !bilinen.has(u) && yokT[u] !== BUGUN)
+      .sort((a, b) => (yokT[a] || '').localeCompare(yokT[b] || ''));
     for (const u of sor) {
       if (butce <= 0 || atlandi.google || sureDoldu()) break;
       butce--;
       const d = await google('app', { appId: o.android.id, country: u, lang: 'en' });
       if (!d) continue;
-      cevap++;
-      if (d === 'yok') { (o._andYok ||= new Set()).add(u); continue; }
-      if (d.available) bilinen.add(u); else (o._andYok ||= new Set()).add(u);
+      if (d !== 'yok' && d.available) { bilinen.add(u); delete yokT[u]; } else yokT[u] = BUGUN;
     }
-    for (const u of o._andYok || []) bilinen.delete(u);
     o.android.ulkeler = cfg.ulkeler.filter((u) => bilinen.has(u));
-    if (cevap === sor.length) o.android.ulke_tam = true;
+    if (cfg.ulkeler.every((u) => bilinen.has(u) || yokT[u])) o.android.ulke_tam = true;
     if (butce <= 0 || sureDolduMu) break;
   }
 }
@@ -621,29 +647,84 @@ async function adim(ad, fn) {
   try { await fn(); } catch (e) { log(`!! "${ad}" adımında beklenmeyen hata, atlanıyor:`, e.stack || e.message); }
 }
 
-async function main() {
-  if (SADECE_SITE) { siteVerisiYaz(); return; }
-  log(`Puzzle Radar başlıyor — ${BUGUN}${ILK_CALISMA ? ' (ilk çalışma: mevcut oyunlar temel olarak kaydedilecek)' : ''}${HIZLI ? ' [HIZLI DENEME]' : ''}`);
-  await adim('Apple yayıncılar', appleYayincilar);
-  await adim('Apple kelimeler', appleKelimeler);
-  await adim('Apple kelime ülkeleri', appleKelimeUlkeleri);
+// Detayı alınamayan Google adaylarını yarına sakla.
+function bekleyenleriSakla() {
+  const yeni = {};
+  for (const [id, c] of googleAdaylar) {
+    if (idx.and.has(id) || db.reddedilen[id]) continue;
+    if (c.kopru && (!db.oyunlar[c.kopru] || db.oyunlar[c.kopru]._andDenendi || db.oyunlar[c.kopru].android)) continue;
+    yeni[id] = { takip: c.takip, kaynak: c.kaynak, ...(c.kelime ? { kelime: true } : {}), ...(c.kopru ? { kopru: c.kopru } : {}) };
+  }
+  db.bekleyen_android = yeni;
+}
+
+let bitti = false, simdikiAdim = null;
+function bitir(zorla = false) {
+  if (bitti) return;
+  bitti = true;
   iosUlkeleriIsle();
-  await adim('Google listeler', googleListeler);
-  await adim('Google detaylar', googleDetaylar);
-  await adim('Google ülkeler', googleUlkeler);
+  bekleyenleriSakla();
   const degisim = asamalariHesapla();
   if (!HAFIZA_BOS) guncellemeleriIsle(); // ilk gün "önceki sürüm" yok; güncellemeler ikinci günden itibaren
-  if (ILK_CALISMA && (atlandi.apple || atlandi.google || sureDolduMu)) db.baslangic_suruyor = true; // bir kaynak atlandıysa yarın da başlangıç modu
+  // Başlangıç kaydı yarım kaldıysa (süre doldu / kaynak atlandı / bekleyen iş var) yarın da başlangıç modunda devam et.
+  if (ILK_CALISMA) db.baslangic_suruyor = !!(atlandi.apple || atlandi.google || sureDolduMu || zorla || Object.keys(db.bekleyen_android).length);
   db.son_calisma = BUGUN;
   db.calismalar.unshift({
     tarih: BUGUN, sure_dk: +((Date.now() - BASLANGIC) / 60000).toFixed(1),
     yeni_oyun: yeniOyunlar.size, asama_degisimi: degisim, guncelleme: surumDegisti.filter((g) => g.o.takip).length,
-    apple_atlandi: atlandi.apple, google_atlandi: atlandi.google, sure_doldu: sureDolduMu, ...istatistik,
+    apple_atlandi: atlandi.apple, google_atlandi: atlandi.google, sure_doldu: sureDolduMu, zorla_bitti: zorla,
+    bekleyen_android: Object.keys(db.bekleyen_android).length, ...istatistik,
   });
   db.calismalar = db.calismalar.slice(0, 60);
   dbYaz();
   siteVerisiYaz();
-  log('Bitti.', JSON.stringify(db.calismalar[0]));
+  log(zorla ? 'Zorla kaydedildi.' : 'Bitti.', JSON.stringify(db.calismalar[0]));
+}
+
+// Son 30 günde taramaların harcadığı tahmini Actions dakikası (her çalışmaya kurulum/kayıt için +3 dk eklenir).
+function son30GunDakika() {
+  return db.calismalar.filter((c) => gunFarki(c.tarih) < 30 && !c.butce_atlandi)
+    .reduce((t, c) => t + Math.ceil((c.sure_dk || 0) + 3), 0);
+}
+
+async function main() {
+  if (SADECE_SITE) { siteVerisiYaz(); return; }
+  const harcanan = son30GunDakika();
+  const tavan = A.son_30_gun_en_fazla_dakika || 1500;
+  if (!HIZLI && harcanan + SURE_SINIRI_DK + 10 > tavan) {
+    log(`!! Son 30 günde ~${harcanan} dk harcanmış; bugünkü tarama ${tavan} dk tavanını aşabileceği için ATLANDI.`);
+    db.calismalar.unshift({ tarih: BUGUN, sure_dk: 0, butce_atlandi: true, son_30_gun_dk: harcanan });
+    db.calismalar = db.calismalar.slice(0, 60);
+    dbYaz(); siteVerisiYaz();
+    return;
+  }
+  log(`Puzzle Radar başlıyor — ${BUGUN}, süre sınırı ${SURE_SINIRI_DK} dk, son 30 gün ~${harcanan} dk${ILK_CALISMA ? ' (başlangıç kaydı: bulunan oyunlar "yeni" sayılmaz)' : ''}${HIZLI ? ' [HIZLI DENEME]' : ''}`);
+  // Bekçi: sınır dolduktan sonra takılan bir istek olursa, eldekini kaydedip çık.
+  setTimeout(() => {
+    log(`!! Bekçi: sınırdan ${BEKCI_SN} sn sonra hâlâ bitmedi, eldeki sonuçlar kaydedilip çıkılıyor.`);
+    sureDolduMu = true;
+    if (simdikiAdim) db.imlec.adim = simdikiAdim;
+    try { bitir(true); } catch (e) { console.error(e); }
+    process.exit(0);
+  }, SURE_SINIRI_DK * 60000 + BEKCI_SN * 1000).unref();
+  // dünden kalan, henüz detayı alınmamış Google adayları
+  for (const [id, c] of Object.entries(db.bekleyen_android)) if (!idx.and.has(id) && !db.reddedilen[id]) googleAdaylar.set(id, c);
+  // Adımlar: dün süre hangi adımda dolduysa bugün o adımdan başlanır, sonra sırayla döner.
+  const ADIMLAR = [
+    ['Apple yayıncılar', appleYayincilar], ['Apple kelimeler', appleKelimeler], ['Apple kelime ülkeleri', appleKelimeUlkeleri],
+    ['Google listeler', googleListeler], ['Google detaylar', googleDetaylar], ['Google ülkeler', googleUlkeler],
+  ];
+  const bas = Math.max(0, ADIMLAR.findIndex(([ad]) => ad === db.imlec.adim));
+  if (bas) log(`(Dün süre "${ADIMLAR[bas][0]}" adımında dolmuştu, bugün oradan başlanıyor.)`);
+  db.imlec.adim = null;
+  for (let i = 0; i < ADIMLAR.length; i++) {
+    const [ad, fn] = ADIMLAR[(bas + i) % ADIMLAR.length];
+    if (sureDoldu()) { db.imlec.adim = ad; break; }
+    simdikiAdim = ad;
+    await adim(ad, fn);
+    if (sureDolduMu) { db.imlec.adim = ad; break; }
+  }
+  bitir();
 }
 
 main()

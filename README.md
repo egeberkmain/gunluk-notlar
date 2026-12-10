@@ -26,4 +26,9 @@ GitHub'da depo → **Actions** → **Gunluk** → **Run workflow**.
 ## Gizlilik
 - Depo gizli. Galeri Cloudflare Pages'te yayınlanıyor ve arama motorlarına kapalı (`noindex` etiketi, `robots.txt`, `X-Robots-Tag` başlığı).
 - Depoya kişisel bilgi, e-posta ya da anahtar yazılmaz. İleride eklenecek her kimlik ve anahtar (örneğin Google Sheets) **GitHub Secrets**'ta tutulur, dosyalara yazılmaz.
-- Süre freni: normal günlerde en fazla 40 dakika, ilk taramada 110 dakika (`ayarlar` içinde). Gizli depoda aylık ücretsiz sınır 2000 dakika.
+
+## Dakika bütçesi (gizli depoda ücretsiz sınır: ayda 2000 dk)
+- Günlük tarama en fazla **28 dakika** sürer (`ayarlar > en_fazla_dakika`). Süre dolunca mağazalara yeni istek gitmez, eldeki sonuçlar kaydedilir.
+- Yarım kalan iş ertesi gün **kaldığı yerden** sürer: kalınan adım ve öğe (`data/oyunlar.json > imlec`), detayı alınamayan Google oyunları (`bekleyen_android`) ve sorulan ülkeler hatırlanır.
+- Güvenlik ağları: bir istek takılırsa program 3 dk sonra zorla kaydedip çıkar; GitHub tarama adımını 34 dk'da, işin tamamını 40 dk'da durdurur; kayıt adımı her durumda çalışır.
+- Son 30 günün toplamı **1500 dk**'yı aşacaksa (`ayarlar > son_30_gun_en_fazla_dakika`) o günün taraması hiç başlamaz.
