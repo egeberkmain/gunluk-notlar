@@ -1,0 +1,79 @@
+{
+  "_nasil_duzenlenir": "Yayıncı eklemek için 'yayincilar' listesine bir satır kopyalayıp değiştirin. 'apple': App Store yayıncı kimliği (yayıncı sayfasının linkindeki idXXXX sayısı) ya da yayıncının App Store'daki tam adı (tırnak içinde). 'google': Google Play'de oyunun altında görünen yayıncı adı, birebir aynı yazımla. Bilmediğiniz tarafı boş liste [] bırakabilirsiniz. Anahtar kelime eklemek için 'anahtar_kelimeler' listesine yazın.",
+
+  "yayincilar": [
+    { "ad": "Voodoo",         "grup": "Hybrid-casual", "apple": [714804730],              "google": ["VOODOO"] },
+    { "ad": "Rollic",         "grup": "Hybrid-casual", "apple": [1452111779],             "google": ["Rollic Games"] },
+    { "ad": "Supersonic",     "grup": "Hybrid-casual", "apple": [1499845738],             "google": ["Supersonic Studios LTD"] },
+    { "ad": "Homa",           "grup": "Hybrid-casual", "apple": [1508492426],             "google": ["Homa"] },
+    { "ad": "CrazyLabs",      "grup": "Hybrid-casual", "apple": [721307559],              "google": ["CrazyLabs LTD"] },
+    { "ad": "Lion Studios",   "grup": "Hybrid-casual", "apple": [1362220666, 1610194568], "google": ["Lion Studios", "Lion Studios Plus"] },
+    { "ad": "Kwalee",         "grup": "Hybrid-casual", "apple": [497961736],              "google": ["Kwalee Ltd"] },
+    { "ad": "SayGames",       "grup": "Hybrid-casual", "apple": [1551847165],             "google": ["SayGames Ltd"] },
+    { "ad": "Azur Games",     "grup": "Hybrid-casual", "apple": [1296347323, 1478916023], "google": ["CASUAL AZUR GAMES", "Azur Interactive Games Limited"] },
+
+    { "ad": "Loom Games",     "grup": "Puzzle",        "apple": [1833998834],             "google": ["Loom Games A.Ş."] },
+    { "ad": "Grand Games",    "grup": "Puzzle",        "apple": [1742757639],             "google": ["Grand Games A.Ş."] },
+    { "ad": "Hungry Studio",  "grup": "Puzzle",        "apple": [1655290753],             "google": ["HungryStudio"] },
+    { "ad": "Dream Games",    "grup": "Puzzle",        "apple": [1482155846],             "google": ["Dream Games, Ltd."] },
+    { "ad": "Peak",           "grup": "Puzzle",        "apple": [476160947],              "google": ["Peak"] },
+
+    { "ad": "Good Job Games", "grup": "Türk",          "apple": [1191495496],             "google": ["Good Job Games"] },
+    { "ad": "Alictus",        "grup": "Türk",          "apple": [892399717],              "google": ["SciPlay Games Turkey Yazılım Geliştirme Ltd. Şti."] },
+    { "ad": "Fomo Games",     "grup": "Türk",          "apple": [1482255322],             "google": ["FOMO GAMES"] },
+    { "ad": "Bigger Games",   "grup": "Türk",          "apple": [1643660939],             "google": ["Bigger Games"] },
+    { "ad": "Panteon",        "grup": "Türk",          "apple": [545605917],              "google": ["Panteon"] }
+  ],
+
+  "anahtar_kelimeler": ["sort", "jam", "screw", "escape", "away", "out", "match 3D", "block puzzle", "merge"],
+
+  "ulkeler": ["us", "ca", "au", "ph", "nz", "br", "tr", "gb", "de", "in"],
+  "arama_ulkeleri": ["us", "ph"],
+
+  "turler": {
+    "Sort":   ["sort", "sorting"],
+    "Jam":    ["jam"],
+    "Screw":  ["screw", "bolt", "nuts"],
+    "Escape": ["escape", "away", "out", "unblock", "unpuzzle"],
+    "Block":  ["block", "blocks", "blast", "tetra"],
+    "Merge":  ["merge"]
+  },
+
+  "ayarlar": {
+    "global_icin_en_az_ulke": 7,
+    "global_icin_us_sart": true,
+    "anahtar_kelime_en_fazla_gun": 60,
+    "yeni_sayilma_gunu": 30,
+    "radarda_kalma_gunu": 365,
+    "guncelleme_gosterme_gunu": 30,
+    "en_fazla_dakika": 40,
+    "ilk_calisma_en_fazla_dakika": 110,
+    "apple_bekleme_ms": 3200,
+    "google_bekleme_ms": 1100,
+    "google_en_fazla_detay": 1500,
+    "google_en_fazla_ulke_kontrolu": 500
+  },
+
+  "guncelleme_filtreleri": {
+    "rutin_ifadeler": [
+      "bug fixes", "bug fix", "bugs fixed", "fixed bugs", "fixed some bugs", "minor bug fixes", "minor fixes",
+      "performance improvements", "performance improvement", "improved performance", "performance optimizations", "optimizations", "optimization",
+      "minor improvements", "general improvements", "stability improvements", "improved stability", "small improvements", "various improvements",
+      "improvements", "updates", "update", "thanks for playing", "thank you for playing", "we update the app regularly", "crash fixes"
+    ],
+    "onemli_ifadeler": [
+      "new mode", "new modes", "new game mode", "new levels", "new level", "new mechanic", "new mechanics", "event", "events",
+      "new feature", "new features", "new chapter", "new world", "new area", "new season", "tournament", "season pass", "new booster", "new boosters"
+    ]
+  },
+
+  "diger_radarlar": [
+    { "ad": "softlaunch.games",       "url": "https://softlaunch.games/", "not": "Sayfada GENRE > Puzzle seçin" },
+    { "ad": "scaling.games",          "url": "https://scaling.games/soft-launch" },
+    { "ad": "IndieTower",             "url": "https://indietower.com/" },
+    { "ad": "Appfigures",             "url": "https://appfigures.com/" },
+    { "ad": "Meta Ad Library",        "url": "https://www.facebook.com/ads/library/" },
+    { "ad": "TikTok Top Ads",         "url": "https://ads.tiktok.com/business/creativecenter/inspiration/topads/pc/en" },
+    { "ad": "Soft Launch Sonar",      "url": "https://www.youtube.com/results?search_query=two+and+a+half+gamers+soft+launch+sonar" }
+  ]
+}
