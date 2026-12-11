@@ -2,7 +2,9 @@ name: Gunluk
 
 on:
   schedule:
-    - cron: "0 4 * * *"        # her gün 04:00 UTC = 07:00 İstanbul
+    # GitHub saat başı (dakika 00) zamanlamaları yoğunlukta erteleyip atlayabiliyor; o yüzden :17.
+    - cron: "17 4 * * *"       # her gün 04:17 UTC = 07:17 İstanbul (asıl tarama)
+    - cron: "17 5 * * *"       # 08:17 İstanbul yedek: o gün tarama zaten yapıldıysa hemen çıkar (~1 dk)
   workflow_dispatch:            # Actions sekmesinden "Run workflow" ile elle çalıştırma
   push:
     branches: [main]
@@ -41,6 +43,8 @@ jobs:
         if: github.event_name != 'push'
         timeout-minutes: 34
         continue-on-error: true
+        env:
+          RADAR_YEDEK: ${{ github.event.schedule == '17 5 * * *' && '1' || '' }}
         run: node src/topla.mjs
 
       - name: Sadece galeri verisini yenile
@@ -54,9 +58,21 @@ jobs:
         run: |
           git config user.name "notlar-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/data.json
-          if [ -d data ]; then git add data; fi
-          if git diff --cached --quiet; then echo "Değişiklik yok"; exit 0; fi
-          git commit -m "Veri $(date -u +%F)"
-          git pull --rebase origin main
-          git push
+          # Robot sadece üretilen dosyaları yazar (data/ ve docs/data.json). Çakışma olmaması için bunları kenara
+          # alır, deponun en güncel hâline geçer, geri koyar, kaydeder. Gönderim başarısız olursa 3 kez dener.
+          KAYIT="$RUNNER_TEMP/kayit"; rm -rf "$KAYIT"; mkdir -p "$KAYIT"
+          cp docs/data.json "$KAYIT/"
+          if [ -d data ]; then cp -r data "$KAYIT/"; fi
+          for deneme in 1 2 3; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            cp "$KAYIT/data.json" docs/data.json
+            if [ -d "$KAYIT/data" ]; then rm -rf data; cp -r "$KAYIT/data" data; fi
+            git add docs/data.json
+            if [ -d data ]; then git add data; fi
+            if git diff --cached --quiet; then echo "Değişiklik yok"; exit 0; fi
+            git commit -q -m "Veri $(date -u +%F)"
+            if git push -q origin HEAD:main; then echo "Kaydedildi ($deneme. deneme)"; exit 0; fi
+            echo "Gönderim başarısız, tekrar deneniyor..."; sleep 10
+          done
+          echo "::error::Sonuçlar 3 denemede de depoya gönderilemedi"; exit 1

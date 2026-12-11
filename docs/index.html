@@ -347,7 +347,7 @@ function kur() {
   const d = V.durum;
   $("#durum").textContent = `Son tarama: ${gun(V.tarih)}` + (d ? ` · ${d.yeni_oyun} yeni kayıt` : "") +
     (d && (d.apple_atlandi || d.google_atlandi) ? ` · ⚠ ${[d.apple_atlandi && "App Store", d.google_atlandi && "Google Play"].filter(Boolean).join(", ")} bu sefer atlandı` : "");
-  $("#alt").textContent = `${V.radar.length} oyun radarda · ${V.ulkeler.length} ülke kontrol ediliyor (${V.ulkeler.map((u) => u.toUpperCase()).join(", ")}) · her sabah 07:00 güncellenir`;
+  $("#alt").textContent = `${V.radar.length} oyun radarda · ${V.ulkeler.length} ülke kontrol ediliyor (${V.ulkeler.map((u) => u.toUpperCase()).join(", ")}) · her sabah 07:17 güncellenir`;
   ciz();
 }
 

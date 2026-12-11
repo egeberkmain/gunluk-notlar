@@ -689,6 +689,9 @@ function son30GunDakika() {
 
 async function main() {
   if (SADECE_SITE) { siteVerisiYaz(); return; }
+  // Yedek tetik (08:17): o gün tarama zaten yapıldıysa hiçbir şeye dokunmadan çık.
+  if (process.env.RADAR_YEDEK && db.son_calisma === BUGUN) { log('Yedek tetik: bugünkü tarama zaten yapılmış, çıkılıyor.'); return; }
+  if (process.env.RADAR_YEDEK) log('Yedek tetik: asıl tarama bugün çalışmamış, şimdi yapılıyor.');
   const harcanan = son30GunDakika();
   const tavan = A.son_30_gun_en_fazla_dakika || 1500;
   if (!HIZLI && harcanan + SURE_SINIRI_DK + 10 > tavan) {

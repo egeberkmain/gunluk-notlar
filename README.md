@@ -1,6 +1,6 @@
 # Günlük notlar
 
-Her sabah 07:00'de (İstanbul) kendi kendine çalışır. Bu çalışmada App Store ve Google Play'i tarar; yeni çıkan, soft launch'a giren ve global'e çıkan puzzle/casual oyunları bir galeri sayfasında gösterir.
+Her sabah 07:17'de (İstanbul) kendi kendine çalışır. Bu çalışmada App Store ve Google Play'i tarar; yeni çıkan, soft launch'a giren ve global'e çıkan puzzle/casual oyunları bir galeri sayfasında gösterir.
 
 ## Dosyalar
 | Dosya | Ne işe yarar |
