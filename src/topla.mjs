@@ -132,7 +132,7 @@ for (const y of cfg.yayincilar) for (const g of y.google || []) takipGoogle.set(
 // ---------------------------------------------------------------- ağ
 const hata = { apple: 0, google: 0 };
 const atlandi = { apple: false, google: false };
-const istatistik = { apple_istek: 0, google_istek: 0, apple_hata: 0, google_hata: 0, apple_yavaslatildi: false };
+const istatistik = { apple_istek: 0, google_istek: 0, apple_hata: 0, google_hata: 0, apple_yavaslatildi: false, google_engel: null, google_sinir_doldu: false };
 // Apple: resmi sınır dakikada ~20 istek. Normalde 3 sn'de 1 istek; "çok hızlı" (403/429) gelirse 60 sn bekle,
 // sonra bu çalışmanın geri kalanında 5 sn'de 1 isteğe yavaşla.
 let appleAralik = A.apple_bekleme_ms || 3000;
@@ -175,13 +175,34 @@ async function apple(url) {
   return null;
 }
 
+// Google Play resmi bir API değil. Korumalar:
+//  - istekler arasında 2 sn + 0–1 sn rastgele bekleme,
+//  - günlük istek üst sınırı (google_gunluk_en_fazla_istek),
+//  - 429 / 403 / 503 ya da bot kontrolü (captcha, "unusual traffic") görülürse Google o gün için hemen durur.
+//    Program çökmez: o ana kadarki Apple ve Google sonuçları kaydedilir, kalan Google işi ertesi güne kalır.
+const GOOGLE_GUNLUK_SINIR = Number(process.env.RADAR_GOOGLE_SINIR) || A.google_gunluk_en_fazla_istek || 2000;
+const engelMi = (e) => [403, 429, 503].includes(e.status) ||
+  /\b(403|429|503)\b|captcha|unusual traffic|sorry\/index|automated (queries|requests)/i.test(e.message || '');
+function googleDurdur(neden) {
+  if (atlandi.google) return;
+  atlandi.google = true;
+  log(`!! Google Play durduruldu (${neden}). Bugünkü sonuçlar kaydedilecek, kalan Google işi yarına bırakılıyor.`);
+}
 async function google(fn, args) {
   if (atlandi.google || sureDoldu()) return null;
   for (let deneme = 0; deneme < 2; deneme++) {
-    if (sureDoldu()) return null;
-    await bekle(A.google_bekleme_ms + Math.random() * 400);
+    if (sureDoldu() || atlandi.google) return null;
+    if (istatistik.google_istek >= GOOGLE_GUNLUK_SINIR) {
+      istatistik.google_sinir_doldu = true;
+      googleDurdur(`günlük ${GOOGLE_GUNLUK_SINIR} istek sınırı doldu`);
+      return null;
+    }
+    await bekle((A.google_bekleme_ms ?? 2000) + Math.random() * (A.google_rastgele_ms ?? 1000));
     istatistik.google_istek++;
     try {
+      if (process.env.RADAR_GOOGLE_ENGEL_TEST && istatistik.google_istek === Number(process.env.RADAR_GOOGLE_ENGEL_TEST)) {
+        const e = new Error('Error requesting Google Play:Response code 429 (Too Many Requests)'); e.status = 429; throw e; // yalnızca yerel deneme
+      }
       const r = await Promise.race([
         gplay[fn]({ ...args }),
         new Promise((_, red) => setTimeout(() => red(new Error('zaman aşımı (30 sn)')), 30000)),
@@ -189,13 +210,18 @@ async function google(fn, args) {
       hata.google = 0;
       return r;
     } catch (e) {
+      if (engelMi(e)) {
+        istatistik.google_engel = `${fn}: ${(e.message || '').slice(0, 100)}`;
+        googleDurdur(`engel: ${e.status || ''} ${(e.message || '').slice(0, 80)}`);
+        return null;
+      }
       if (/404|not found/i.test(e.message)) return 'yok';
       log(`Google hata (${fn}):`, e.message.slice(0, 120));
       await bekle(deneme === 0 ? 15000 : 30000);
     }
   }
   istatistik.google_hata++;
-  if (++hata.google >= 8) { atlandi.google = true; log('!! Google Play üst üste hata verdi, bu çalışmada Google atlanıyor.'); }
+  if (++hata.google >= 8) googleDurdur('üst üste 8 hata');
   return null;
 }
 
@@ -206,10 +232,12 @@ async function sirayla(ad, liste, fn) {
   const bas = (db.imlec[ad] || 0) % n;
   if (bas) log(`  (${ad}: dün kalınan yerden, ${bas + 1}. öğeden devam)`);
   // Dün yarım kaldıysa sadece kalan öğeler işlenir (dün bitenler tekrarlanmaz); adım bitince imleç sıfırlanır.
+  // Mağaza bu çalışmada durdurulduysa (engel / günlük sınır) yapılamayan öğe ve sonrası yarına kalır.
+  const durdu = () => sureDolduMu || (ad.startsWith('google') ? atlandi.google : atlandi.apple);
   for (let j = bas; j < n; j++) {
-    if (sureDoldu()) { db.imlec[ad] = j; log(`  ${ad}: ${j}/${n} tamam, kalan yarın`); return; }
+    if (sureDoldu() || durdu()) { db.imlec[ad] = j; log(`  ${ad}: ${j}/${n} tamam, kalan yarın`); return; }
     await fn(liste[j]);
-    if (sureDolduMu) { db.imlec[ad] = j; log(`  ${ad}: ${j}/${n} tamam, kalan yarın`); return; }
+    if (durdu()) { db.imlec[ad] = j; log(`  ${ad}: ${j}/${n} tamam, kalan yarın`); return; }
   }
   db.imlec[ad] = 0;
 }
@@ -483,13 +511,8 @@ async function googleListeler() {
 async function googleDetaylar() {
   // 1) yeni adaylar  2) bilinen oyunların günlük yenilemesi (sürüm takibi için)
   const is = [];
+  // Detay sorgusu yalnızca hafızada olmayan (Android tarafı bilinmeyen) oyunlar için yapılır; Google'a yükü azaltır.
   for (const [id, c] of googleAdaylar) if (!idx.and.has(id)) is.push({ id, c, yeni: true });
-  for (const o of Object.values(db.oyunlar)) {
-    if (!o.android) continue;
-    const yas = gunFarki(o.android.son_detay || '2000-01-01');
-    const aktif = gunFarki(o.android.cikis || '2000-01-01') <= A.radarda_kalma_gunu || gunFarki(o.android.surum_tarihi || '2000-01-01') <= 120;
-    if ((o.takip && aktif && yas >= 1) || yas >= 7) is.push({ id: o.android.id, o, yeni: false, oncelik: aktif ? 1 : 2 });
-  }
   // Önce yeni adaylar, sonra en uzun süredir bakılmayanlar — böylece yarım kalan iş ertesi gün kaldığı yerden sürer.
   is.sort((a, b) => (b.yeni - a.yeni) || ((a.oncelik || 0) - (b.oncelik || 0)) ||
     (a.o?.android.son_detay || '').localeCompare(b.o?.android.son_detay || ''));

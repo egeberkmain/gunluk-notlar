@@ -31,8 +31,13 @@ GitHub'da depo → **Actions** → **Gunluk** → **Run workflow**.
 - Depoya kişisel bilgi, e-posta ya da anahtar yazılmaz. İleride eklenecek her kimlik ve anahtar (örneğin Google Sheets) **GitHub Secrets**'ta tutulur, dosyalara yazılmaz.
 
 ## Süre sınırı (açık depoda Actions dakikaları ücretsiz)
-- Apple'a en fazla **3 saniyede 1 istek** gider (resmi sınır dakikada ~20). Apple "çok hızlı" derse program 60 sn bekler ve o çalışmanın geri kalanında 5 saniyede 1 isteğe yavaşlar. Google'da istekler arasında 1,1–1,5 sn beklenir.
-- Günlük tarama en fazla **200 dakika** sürer (`ayarlar > en_fazla_dakika`). Süre dolunca mağazalara yeni istek gitmez, eldeki sonuçlar kaydedilir.
+- Apple'a en fazla **3 saniyede 1 istek** gider (resmi sınır dakikada ~20). Apple "çok hızlı" derse program 60 sn bekler ve o çalışmanın geri kalanında 5 saniyede 1 isteğe yavaşlar.
+- **Google Play koruması** (resmi bir API değil):
+  - İstekler arasında **2 sn + 0–1 sn rastgele** bekleme (`google_bekleme_ms`, `google_rastgele_ms`).
+  - Günde en fazla **2000 Google isteği** (`google_gunluk_en_fazla_istek`). Normal bir gün ~1.600 kelime araması + birkaç yüz detay/ülke sorgusu; sınır dolarsa kalan iş ertesi güne kalır.
+  - Detay sorgusu yalnızca **hafızada olmayan** oyunlar için yapılır. Bilinen Android oyunlarının sürümü bu yüzden artık günlük yenilenmez (Güncellemeler sekmesindeki Android güncellemeleri azalır; iOS güncellemeleri etkilenmez).
+  - **429, 403, 503 ya da bot kontrolü** (captcha, "unusual traffic") görülürse Google o gün için hemen durur. Program çökmez: Apple tarafı devam eder, o ana kadarki bütün sonuçlar kaydedilir, kalan Google işi ertesi gün kaldığı yerden sürer. Galeri verisindeki `durum.google_engel` alanı nedenini gösterir.
+- Günlük tarama en fazla **240 dakika** sürer (`ayarlar > en_fazla_dakika`). Süre dolunca mağazalara yeni istek gitmez, eldeki sonuçlar kaydedilir.
 - Yarım kalan iş ertesi gün **kaldığı yerden** sürer: kalınan adım ve öğe (`data/oyunlar.json > imlec`), detayı alınamayan Google oyunları (`bekleyen_android`) ve sorulan ülkeler hatırlanır.
-- Güvenlik ağları: bir istek takılırsa program 3 dk sonra zorla kaydedip çıkar; GitHub tarama adımını 215 dk'da, işin tamamını 230 dk'da durdurur; kayıt adımı her durumda çalışır.
+- Güvenlik ağları: bir istek takılırsa program 3 dk sonra zorla kaydedip çıkar; GitHub tarama adımını 255 dk'da, işin tamamını 270 dk'da durdurur; kayıt adımı her durumda çalışır.
 - `ayarlar > son_30_gun_en_fazla_dakika` 0 olduğu için 30 günlük dakika tavanı kapalı. Depo tekrar gizli yapılırsa bunu 1500'e, `en_fazla_dakika`'yı 28'e geri çek.
