@@ -28,7 +28,7 @@ jobs:
     #  2) Programın bekçisi sınırdan 3 dk sonra zorla kaydeder ve çıkar
     #  3) Tarama adımı 34 dk'da, iş tamamı 40 dk'da GitHub tarafından durdurulur
     #  4) Son 30 günün toplamı 1500 dk'yı aşacaksa tarama o gün hiç başlamaz
-    timeout-minutes: 40
+    timeout-minutes: 230
     steps:
       - uses: actions/checkout@v4
 
@@ -41,7 +41,7 @@ jobs:
 
       - name: Mağazaları tara
         if: github.event_name != 'push'
-        timeout-minutes: 34
+        timeout-minutes: 215
         continue-on-error: true
         env:
           RADAR_YEDEK: ${{ github.event.schedule == '17 5 * * *' && '1' || '' }}

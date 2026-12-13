@@ -25,10 +25,22 @@
     { "ad": "Panteon",        "grup": "Türk",          "apple": [545605917],              "google": ["Panteon"] }
   ],
 
-  "anahtar_kelimeler": ["sort", "jam", "screw", "escape", "away", "out", "match 3D", "block puzzle", "merge"],
+  "anahtar_kelimeler": [
+    "sort", "jam", "screw", "escape", "away", "out", "match 3D", "block puzzle", "merge",
+    "color sort", "ball sort", "water sort", "goods sort", "sort puzzle", "sorting game", "hexa sort", "stack sort", "nut sort",
+    "bolt", "nuts and bolts", "screw puzzle", "pin puzzle", "pull the pin", "rope", "knot", "untangle", "tangle",
+    "traffic jam", "bus jam", "car jam", "parking jam", "parking", "car out", "bus out", "seat jam", "passenger", "jam 3D",
+    "unblock", "escape room", "escape puzzle", "arrow puzzle", "arrows", "tap away", "tap out", "slide puzzle",
+    "block blast", "block jam", "tetra", "cube", "cubes", "jelly", "wood block", "brick", "hexa", "hexagon", "stack",
+    "tile match", "tile", "mahjong", "triple match", "match 3", "match pair", "pair", "connect", "onet",
+    "pour", "fill", "liquid", "pipe", "flow", "draw", "line puzzle", "one line", "dots", "bridge", "maze",
+    "word", "crossword", "word search", "sudoku", "nonogram", "jigsaw", "picture puzzle", "hidden object", "find",
+    "spot the difference", "differences", "tidy", "organize", "declutter", "pack", "packing", "cleaning", "fix", "rescue",
+    "brain", "logic", "iq", "puzzle", "merge puzzle", "dominoes", "solitaire", "bubble", "color", "paint", "knit", "yarn", "wool"
+  ],
 
   "ulkeler": ["us", "ca", "au", "ph", "nz", "br", "tr", "gb", "de", "in"],
-  "arama_ulkeleri": ["us", "ph"],
+  "arama_ulkeleri": ["us", "ca", "au", "ph", "nz", "br", "tr", "gb", "de", "in", "mx", "id", "nl", "dk", "se"],
 
   "turler": {
     "Sort":   ["sort", "sorting"],
@@ -42,13 +54,14 @@
   "ayarlar": {
     "global_icin_en_az_ulke": 7,
     "global_icin_us_sart": true,
-    "anahtar_kelime_en_fazla_gun": 60,
+    "anahtar_kelime_en_fazla_gun": 30,
     "yeni_sayilma_gunu": 30,
     "radarda_kalma_gunu": 365,
     "guncelleme_gosterme_gunu": 30,
-    "en_fazla_dakika": 28,
-    "son_30_gun_en_fazla_dakika": 1500,
-    "apple_bekleme_ms": 3200,
+    "en_fazla_dakika": 200,
+    "son_30_gun_en_fazla_dakika": 0,
+    "apple_bekleme_ms": 3000,
+    "apple_yavas_bekleme_ms": 5000,
     "google_bekleme_ms": 1100,
     "google_en_fazla_detay": 1500,
     "google_en_fazla_ulke_kontrolu": 500
