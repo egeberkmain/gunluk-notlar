@@ -511,8 +511,15 @@ async function googleListeler() {
 async function googleDetaylar() {
   // 1) yeni adaylar  2) bilinen oyunların günlük yenilemesi (sürüm takibi için)
   const is = [];
-  // Detay sorgusu yalnızca hafızada olmayan (Android tarafı bilinmeyen) oyunlar için yapılır; Google'a yükü azaltır.
+  // Detay sorgusu hafızada olmayan (Android tarafı bilinmeyen) oyunlar için yapılır; Google'a yükü azaltır.
   for (const [id, c] of googleAdaylar) if (!idx.and.has(id)) is.push({ id, c, yeni: true });
+  // Tek istisna, Güncellemeler sekmesi için: takip listesindeki yayıncıların son 1 yılda çıkan Android oyunlarının
+  // sürümü yenilenir — günde en fazla google_takip_surum_en_fazla (150) sorgu, en uzun süredir bakılmayan önce.
+  const surumIs = Object.values(db.oyunlar)
+    .filter((o) => o.takip && o.android?.id && gunFarki(o.android.cikis || '2000-01-01') <= 365 && o.android.son_detay !== BUGUN)
+    .sort((a, b) => (a.android.son_detay || '').localeCompare(b.android.son_detay || ''))
+    .slice(0, HIZLI ? 5 : (A.google_takip_surum_en_fazla ?? 150));
+  for (const o of surumIs) is.push({ id: o.android.id, o, yeni: false });
   // Önce yeni adaylar, sonra en uzun süredir bakılmayanlar — böylece yarım kalan iş ertesi gün kaldığı yerden sürer.
   is.sort((a, b) => (b.yeni - a.yeni) || ((a.oncelik || 0) - (b.oncelik || 0)) ||
     (a.o?.android.son_detay || '').localeCompare(b.o?.android.son_detay || ''));

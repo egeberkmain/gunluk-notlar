@@ -65,6 +65,7 @@
     "google_bekleme_ms": 2000,
     "google_rastgele_ms": 1000,
     "google_gunluk_en_fazla_istek": 2000,
+    "google_takip_surum_en_fazla": 150,
     "google_en_fazla_detay": 1500,
     "google_en_fazla_ulke_kontrolu": 500
   },
